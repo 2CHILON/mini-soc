@@ -1,7 +1,7 @@
 name: minisoc
 
 services:
-  # Queue: the log agent writes raw logs here, and the parser will read them.
+  # Queue: the log agent writes raw logs here, and the parser reads them.
   redis:
     image: redis:8.12.2-alpine
     command:
@@ -66,6 +66,42 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    mem_limit: 256m
+
+  # Parser: turns raw logs from Redis into events in OpenSearch.
+  parser:
+    build:
+      context: ./parser
+      target: parser
+    environment: &parser-environment
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:?Set OPENSEARCH_INITIAL_ADMIN_PASSWORD in .env}
+      SYSLOG_TIMEZONE: ${SYSLOG_TIMEZONE:-UTC}
+    depends_on: &parser-needs
+      redis:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Runs only when asked: docker compose run --rm --build parser-tests
+  parser-tests:
+    profiles: [test]
+    build:
+      context: ./parser
+      target: test
+    environment:
+      <<: *parser-environment
+      # A separate Redis database. The tests also use their own OpenSearch index.
+      REDIS_DB: "14"
+    volumes:
+      - ./samples:/samples:ro
+    depends_on: *parser-needs
     mem_limit: 256m
 
   # Storage and search: holds clean events and alerts for the API to query.
