@@ -1,0 +1,3 @@
+opensearch-py==3.2.0
+pySigma==2.5.0
+pySigma-backend-opensearch==2.2.0
