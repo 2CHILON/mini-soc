@@ -104,6 +104,40 @@ services:
     depends_on: *parser-needs
     mem_limit: 256m
 
+  # Detector: checks new events with the Sigma rules and saves alerts.
+  detector:
+    build:
+      context: ./detector
+      target: detector
+    environment: &detector-environment
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:?Set OPENSEARCH_INITIAL_ADMIN_PASSWORD in .env}
+    volumes:
+      # Rules can be changed without building again. Restart to load them.
+      - ./detector/rules:/app/rules:ro
+    depends_on: &detector-needs
+      opensearch:
+        condition: service_healthy
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Runs only when asked: docker compose run --rm --build detector-tests
+  detector-tests:
+    profiles: [test]
+    build:
+      context: ./detector
+      target: test
+    # The tests use their own OpenSearch indexes.
+    environment: *detector-environment
+    volumes:
+      - ./samples:/samples:ro
+      # The real parser turns the samples into events for these tests.
+      - ./parser:/parser:ro
+    depends_on: *detector-needs
+    mem_limit: 256m
+
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
     image: opensearchproject/opensearch:3.10.1
