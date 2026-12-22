@@ -1,0 +1,17 @@
+title: User Account Created
+id: c5e8a1b6-9d42-4c73-a7f1-0b6d2e9c4f68
+status: experimental
+taxonomy: minisoc
+description: A new local or domain account was created. Attackers do this to keep access.
+tags:
+  - attack.persistence
+  - attack.t1136
+logsource:
+  category: authentication
+detection:
+  selection:
+    event_type: user_created
+  condition: selection
+falsepositives:
+  - Normal work by administrators
+level: low
