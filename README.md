@@ -4,7 +4,7 @@
 
 A small security monitoring system (SIEM). It collects logs, looks for attacks and sends alerts by email. A dashboard will follow.
 
-**Status:** in development, built in small steps that are each tested and reviewed in a pull request. The API and dashboard are still to come.
+**Status:** in development, built in small steps that are each tested and reviewed in a pull request. The dashboard is still to come.
 
 ## How it fits together
 
@@ -26,20 +26,22 @@ log files -> agent -> Redis -> parser -> OpenSearch -> API -> dashboard
 | OpenSearch | Stores and searches events and alerts | Working |
 | Detector | Checks events with Sigma rules and saves alerts | Working |
 | Enricher | Adds locations and threat intelligence to alerts, and emails them | Working |
-| API and dashboard | Show the alerts | Planned |
+| API | Gives alerts and events to the dashboard, after a login | Working |
+| Dashboard | Shows the alerts | Planned |
 
 ## Run it
 
 You need Docker Desktop running, with about 4 GB of free memory.
 
 1. Copy the settings file: `cp .env.example .env`
-2. Open `.env` and set both passwords.
+2. Open `.env` and set the first three passwords.
 3. Copy the example logs: `mkdir logs`, then `cp samples/* logs`
 4. Start the services: `docker compose up -d --build --wait`
 5. See what was stored: `docker compose exec parser python main.py --summary`
 6. See the alerts, about 15 seconds later: `docker compose exec detector python main.py --alerts`
-7. Optional: add [keys](#adding-context-to-alerts) for real locations, threat intelligence and email.
-8. Stop them and free the memory: `docker compose down`
+7. Look at the API: open <http://localhost:8000/docs> and [log in](#using-the-api).
+8. Optional: add [keys](#adding-context-to-alerts) for real locations, threat intelligence and email.
+9. Stop them and free the memory: `docker compose down`
 
 Your data is kept when you stop. `docker compose down -v` deletes it.
 
@@ -138,6 +140,30 @@ Locations are looked up on your computer. Only public addresses found in alerts 
 - Alerts that were handled before a key was added are not looked up again.
 - A location is an estimate, and can be far off for mobile networks and VPNs.
 
+## Using the API
+
+The dashboard will get everything from this API. You can also try it at <http://localhost:8000/docs>: open `POST /api/login`, choose **Try it out**, and enter a username and password. The browser then stays logged in for 12 hours.
+
+| Username | Can do | Password in `.env` |
+|---|---|---|
+| `admin` | See everything, change the status of alerts | `DASHBOARD_ADMIN_PASSWORD` |
+| `viewer` | See everything | `DASHBOARD_VIEWER_PASSWORD`, off while empty |
+
+| Request | Answer |
+|---|---|
+| `GET /api/stats` | Counts, timeline, top addresses and their locations |
+| `GET /api/alerts` | Alerts, by level, status, address or period |
+| `GET /api/alerts/{id}` | One alert with its original logs |
+| `PATCH /api/alerts/{id}` | Set the status to `open`, `investigating` or `closed` |
+| `GET /api/events` | Events, by type, host, user, address, period or words in the log |
+
+After 10 wrong passwords, an address must wait up to 15 minutes. Sessions are kept in memory, so restarting the API logs everyone out.
+
+**Limits:**
+- Lists go up to 10,000 results. Use the filters to reach older ones.
+- A closed alert stays closed, even if the same attack continues.
+- In Docker Desktop all visitors have the same address, so they share the limit on wrong passwords.
+
 ## Tests
 
 | Command | What it tests |
@@ -146,12 +172,13 @@ Locations are looked up on your computer. Only public addresses found in alerts 
 | `docker compose run --rm --build parser-tests` | The parser, with a real Redis and OpenSearch |
 | `docker compose run --rm --build detector-tests` | The detector and every rule, with a real OpenSearch |
 | `docker compose run --rm --build enricher-tests` | The enricher, with a real OpenSearch and pretend outside services |
+| `docker compose run --rm --build api-tests` | The API and its logins, with alerts from the real parser, detector and enricher |
 
-Tests use their own Redis databases and OpenSearch indexes, so your collected logs are safe. GitHub runs all four on every pull request.
+Tests use their own Redis databases and OpenSearch indexes, so your collected logs are safe. GitHub runs all five on every pull request.
 
 ## Security
 
-Redis and OpenSearch need a password and accept connections only from your own computer. OpenSearch uses a self-signed demo certificate, which is for local use only.
+Redis, OpenSearch and the API need a password and accept connections only from your own computer. OpenSearch uses a self-signed demo certificate, which is for local use only.
 
 The agent runs without root rights and can only read the logs folder.
 
