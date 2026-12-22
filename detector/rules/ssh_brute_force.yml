@@ -1,0 +1,36 @@
+# Part 1 describes one failed login. It never makes an alert by itself.
+title: Failed SSH Login
+id: 6d0a4b0e-3f0c-4c0b-9a55-0f6b8a1c7e21
+name: ssh_login_failed
+status: experimental
+taxonomy: minisoc
+logsource:
+  product: linux
+  service: auth
+detection:
+  selection:
+    source_type: linux_auth
+    event_type: login_failed
+  condition: selection
+---
+# Part 2 counts them for each IP address.
+title: SSH Brute Force
+id: 1b7f5c52-8a3e-4b0e-8d0c-2f4f0b9d6a13
+status: experimental
+taxonomy: minisoc
+description: More than 10 failed SSH logins from one IP address within 5 minutes.
+tags:
+  - attack.credential-access
+  - attack.t1110.001
+correlation:
+  type: event_count
+  rules:
+    - ssh_login_failed
+  group-by:
+    - src_ip
+  timespan: 5m
+  condition:
+    gt: 10
+falsepositives:
+  - A script or backup job that uses an old password
+level: high
