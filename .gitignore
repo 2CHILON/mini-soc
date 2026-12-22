@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Collected logs can hold private data
+/logs/
+
 # Python
 __pycache__/
 *.py[cod]

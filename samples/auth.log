@@ -1,0 +1,18 @@
+Dec 22 09:58:12 linux-01 sshd[2101]: Accepted publickey for deploy from 198.51.100.20 port 50122 ssh2: ED25519 SHA256:q0bV3mC7yJt5r1n8uXkE2wZs9aLdPfGhRiTjKoMvNxY
+Dec 22 09:58:12 linux-01 sshd[2101]: pam_unix(sshd:session): session opened for user deploy(uid=1001) by (uid=0)
+Dec 22 10:02:05 linux-01 sshd[2200]: Failed password for root from 203.0.113.45 port 41000 ssh2
+Dec 22 10:02:14 linux-01 sshd[2201]: Failed password for invalid user admin from 203.0.113.45 port 41037 ssh2
+Dec 22 10:02:23 linux-01 sshd[2202]: Failed password for root from 203.0.113.45 port 41074 ssh2
+Dec 22 10:02:32 linux-01 sshd[2203]: Failed password for invalid user test from 203.0.113.45 port 41111 ssh2
+Dec 22 10:02:41 linux-01 sshd[2204]: Failed password for invalid user oracle from 203.0.113.45 port 41148 ssh2
+Dec 22 10:02:50 linux-01 sshd[2205]: Failed password for root from 203.0.113.45 port 41185 ssh2
+Dec 22 10:02:59 linux-01 sshd[2206]: Failed password for invalid user ubuntu from 203.0.113.45 port 41222 ssh2
+Dec 22 10:03:08 linux-01 sshd[2207]: Failed password for root from 203.0.113.45 port 41259 ssh2
+Dec 22 10:03:17 linux-01 sshd[2208]: Failed password for invalid user postgres from 203.0.113.45 port 41296 ssh2
+Dec 22 10:03:26 linux-01 sshd[2209]: Failed password for invalid user admin from 203.0.113.45 port 41333 ssh2
+Dec 22 10:03:35 linux-01 sshd[2210]: Failed password for root from 203.0.113.45 port 41370 ssh2
+Dec 22 10:03:44 linux-01 sshd[2211]: Failed password for maria from 203.0.113.45 port 41407 ssh2
+Dec 22 10:04:02 linux-01 sshd[2231]: Accepted password for maria from 203.0.113.45 port 41822 ssh2
+Dec 22 10:05:30 linux-01 sudo:    maria : TTY=pts/1 ; PWD=/home/maria ; USER=root ; COMMAND=/usr/sbin/useradd -m support2
+Dec 22 10:05:30 linux-01 useradd[2290]: new user: name=support2, UID=1002, GID=1002, home=/home/support2, shell=/bin/bash, from=/dev/pts/1
+Dec 22 10:05:41 linux-01 usermod[2297]: add 'support2' to group 'sudo'
