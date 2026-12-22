@@ -1,0 +1,24 @@
+# Invented places for the addresses in the sample logs. These three ranges are
+# reserved for documentation, so no real computer uses them and no real database
+# knows them. Alerts that use these places are marked as demo.
+
+[[place]]
+network = "198.51.100.0/24"
+country_code = "KE"
+country = "Kenya"
+city = "Nairobi"
+location = { lat = -1.29, lon = 36.82 }
+
+[[place]]
+network = "203.0.113.0/24"
+country_code = "NL"
+country = "Netherlands"
+city = "Amsterdam"
+location = { lat = 52.37, lon = 4.90 }
+
+[[place]]
+network = "192.0.2.0/24"
+country_code = "BR"
+country = "Brazil"
+city = "Sao Paulo"
+location = { lat = -23.55, lon = -46.63 }

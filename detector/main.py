@@ -52,7 +52,12 @@ def print_alerts(detector):
     total, alerts = detector.list_alerts()
     print(f"{total} alerts")
     for alert in alerts:
-        who = alert["src_ip"] or alert["target_user"]
+        # The enricher adds the country of each address a few seconds later.
+        countries = {s["ip"]: s.get("country") for s in alert.get("sources", [])}
+        who = [
+            f"{ip} ({countries[ip]})" if countries.get(ip) else ip
+            for ip in alert["src_ip"]
+        ] or alert["target_user"]
         columns = (
             alert["first_seen"][:19].replace("T", " "),
             f"{alert['level']:<8}",

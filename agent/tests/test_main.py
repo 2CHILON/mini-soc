@@ -21,17 +21,17 @@ def test_all_samples_reach_redis_once(redis, samples):
         source("windows_event", samples / "*.json"),
         source("windows_event", samples / "*.evtx"),
     ]
-    assert Agent(sources, Shipper(redis)).poll() == 39
+    assert Agent(sources, Shipper(redis)).poll() == 40
     # A new agent stands for a restart: it must not send anything again.
     assert Agent(sources, Shipper(redis)).poll() == 0
 
     entries = [fields for _, fields in redis.xrange(STREAM)]
     assert Counter(entry["source_type"] for entry in entries) == {
-        "linux_auth": 18,
+        "linux_auth": 19,
         "web_access": 10,
         "windows_event": 11,
     }
-    assert len({entry["event_id"] for entry in entries}) == 39
+    assert len({entry["event_id"] for entry in entries}) == 40
 
 
 def test_bad_file_does_not_stop_others_and_is_logged_once(redis, tmp_path, caplog):

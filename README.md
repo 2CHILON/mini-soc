@@ -2,18 +2,20 @@
 
 [![Tests](https://github.com/2CHILON/mini-soc/actions/workflows/tests.yml/badge.svg)](https://github.com/2CHILON/mini-soc/actions/workflows/tests.yml)
 
-A small security monitoring system (SIEM). It will collect logs, look for attacks and show alerts on a dashboard.
+A small security monitoring system (SIEM). It collects logs, looks for attacks and sends alerts by email. A dashboard will follow.
 
+**Status:** in development, built in small steps that are each tested and reviewed in a pull request. The API and dashboard are still to come.
 
-**Status:** in development, built in small steps that are each tested and reviewed in a pull request. Logs are collected, turned into one common format and checked for attacks. The API and dashboard are still to come.
 ## How it fits together
 
 ```text
 log files -> agent -> Redis -> parser -> OpenSearch -> API -> dashboard
-                                            ^  |
-                                     alerts |  | events
-                                            |  v
-                              Sigma rules -> detector
+                                          ^      ^
+                                          |      |
+                    Sigma rules -> detector      enricher -> email
+                                                 ^
+                                                 |
+                            GeoLite2, AbuseIPDB, VirusTotal
 ```
 
 | Part | Job | Status |
@@ -23,6 +25,7 @@ log files -> agent -> Redis -> parser -> OpenSearch -> API -> dashboard
 | Parser | Turns raw logs into events in one common format | Working |
 | OpenSearch | Stores and searches events and alerts | Working |
 | Detector | Checks events with Sigma rules and saves alerts | Working |
+| Enricher | Adds locations and threat intelligence to alerts, and emails them | Working |
 | API and dashboard | Show the alerts | Planned |
 
 ## Run it
@@ -34,8 +37,9 @@ You need Docker Desktop running, with about 4 GB of free memory.
 3. Copy the example logs: `mkdir logs`, then `cp samples/* logs`
 4. Start the services: `docker compose up -d --build --wait`
 5. See what was stored: `docker compose exec parser python main.py --summary`
-6. See the alerts, about 10 seconds later: `docker compose exec detector python main.py --alerts`
-7. Stop them and free the memory: `docker compose down`
+6. See the alerts, about 15 seconds later: `docker compose exec detector python main.py --alerts`
+7. Optional: add [keys](#adding-context-to-alerts) for real locations, threat intelligence and email.
+8. Stop them and free the memory: `docker compose down`
 
 Your data is kept when you stop. `docker compose down -v` deletes it.
 
@@ -91,6 +95,10 @@ The rules are in `detector/rules`, written in [Sigma](https://sigmahq.io), a rul
 | Web scanner user agent | Medium | [T1595.002](https://attack.mitre.org/techniques/T1595/002/) Vulnerability Scanning |
 | User added to admin group | High | [T1098.007](https://attack.mitre.org/techniques/T1098/007/) Additional Local or Domain Groups |
 | User account created | Low | [T1136](https://attack.mitre.org/techniques/T1136/) Create Account |
+| Impossible travel: two logins faster than 1,000 km/h apart | High | [T1078](https://attack.mitre.org/techniques/T1078/) Valid Accounts |
+| Login from new country: not used by the account in 90 days | Medium | [T1078](https://attack.mitre.org/techniques/T1078/) Valid Accounts |
+
+The last two compare a login with earlier ones, which Sigma cannot describe. They are code, in `enricher/logins.py`.
 
 The detector looks for new events every 5 seconds. It remembers its place, so logs that arrive late are still checked.
 
@@ -101,7 +109,34 @@ To add or change a rule, edit the files and run `docker compose restart detector
 **Limits:**
 - Rules use the field names of the common format, so public Sigma rules need their field names changed first.
 - Of Sigma's correlation types, only `event_count` is supported.
+- VPNs and mobile networks can look like travel. So can one account name that several people use.
+- The first country of an account is taken as normal, because there is nothing to compare it with.
 - Web rules see the URL and browser name. Attacks inside a form are not in access logs.
+
+## Adding context to alerts
+
+The enricher adds where each address is and what others report about it, then emails the alert. Every part is optional and is skipped without its key. The keys go in `.env`, as described in `.env.example`.
+
+| Service | Adds | Free limit |
+|---|---|---|
+| [MaxMind GeoLite2](https://www.maxmind.com/en/geolite2/signup) | Country and city | 30 downloads a day, 1 needed every 3 days |
+| [AbuseIPDB](https://www.abuseipdb.com/account/api/keys) | How sure others are that an address attacks, 0 to 100% | 1,000 checks a day |
+| [VirusTotal](https://www.virustotal.com/gui/my-apikey) | How many security companies call it malicious | 500 checks a day, 4 a minute, not for commercial use |
+| Email, such as Gmail with an [app password](https://support.google.com/accounts/answer/185833) | Alerts in your inbox | |
+
+After changing `.env`, run `docker compose up -d`. Then check the keys:
+
+- `docker compose exec enricher python main.py --lookup 8.8.8.8`
+- `docker compose exec enricher python main.py --test-email`
+
+The first alert is emailed at once. More within 5 minutes share the next email. `ALERT_EMAIL_LEVEL` sets the lowest level that is sent.
+
+Locations are looked up on your computer. Only public addresses found in alerts are sent to AbuseIPDB and VirusTotal, and their answers are kept for a day.
+
+**Limits:**
+- An alert waits up to 2 minutes for a busy service, then is sent without its answer.
+- Alerts that were handled before a key was added are not looked up again.
+- A location is an estimate, and can be far off for mobile networks and VPNs.
 
 ## Tests
 
@@ -110,8 +145,9 @@ To add or change a rule, edit the files and run `docker compose restart detector
 | `docker compose run --rm --build agent-tests` | The agent, with a real Redis |
 | `docker compose run --rm --build parser-tests` | The parser, with a real Redis and OpenSearch |
 | `docker compose run --rm --build detector-tests` | The detector and every rule, with a real OpenSearch |
+| `docker compose run --rm --build enricher-tests` | The enricher, with a real OpenSearch and pretend outside services |
 
-Tests use their own Redis databases and OpenSearch indexes, so your collected logs are safe. GitHub runs all three on every pull request.
+Tests use their own Redis databases and OpenSearch indexes, so your collected logs are safe. GitHub runs all four on every pull request.
 
 ## Security
 
@@ -119,6 +155,12 @@ Redis and OpenSearch need a password and accept connections only from your own c
 
 The agent runs without root rights and can only read the logs folder.
 
+Keys and passwords belong only in `.env`, which Git ignores. If one is ever committed, make a new one and switch the old one off first. Deleting it from the repository is not enough, because the history and other copies still have it.
+
 ## Sample data
 
-The text and JSON samples are invented and use IP addresses reserved for documentation. `samples/windows-security.evtx` is a test file from the [evtx project](https://github.com/omerbenamram/evtx) (MIT/Apache-2.0).
+The text and JSON samples are invented and use IP addresses reserved for documentation. No location database has these, so `enricher/demo-locations.toml` gives them invented places, marked as demo. `samples/windows-security.evtx` is a test file from the [evtx project](https://github.com/omerbenamram/evtx) (MIT/Apache-2.0).
+
+## Credits
+
+This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com. The database is downloaded with your own key and is not part of this repository.

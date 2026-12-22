@@ -34,6 +34,9 @@ jobs:
       - name: Test the detector
         run: docker compose run --rm --build detector-tests
 
+      - name: Test the enricher
+        run: docker compose run --rm --build enricher-tests
+
       - name: Show service logs if something failed
         if: failure()
         run: docker compose logs --tail 100

@@ -1,0 +1,9 @@
+-r requirements.txt
+pytest==9.2.0
+# Pretend services: a location database, a mail server and its certificate
+mmdb-writer==0.2.7
+aiosmtpd==1.4.6
+trustme==1.2.1
+# The real detector makes the alerts for these tests
+pySigma==2.5.0
+pySigma-backend-opensearch==2.2.0

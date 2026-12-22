@@ -16,3 +16,4 @@ Dec 22 10:04:02 linux-01 sshd[2231]: Accepted password for maria from 203.0.113.
 Dec 22 10:05:30 linux-01 sudo:    maria : TTY=pts/1 ; PWD=/home/maria ; USER=root ; COMMAND=/usr/sbin/useradd -m support2
 Dec 22 10:05:30 linux-01 useradd[2290]: new user: name=support2, UID=1002, GID=1002, home=/home/support2, shell=/bin/bash, from=/dev/pts/1
 Dec 22 10:05:41 linux-01 usermod[2297]: add 'support2' to group 'sudo'
+Dec 22 10:21:30 linux-01 sshd[2350]: Accepted password for deploy from 192.0.2.80 port 53310 ssh2
