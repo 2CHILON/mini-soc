@@ -19,12 +19,12 @@ def test_samples_go_from_redis_to_opensearch(parser, redis, store, raw_samples, 
     for number, (raw, kind) in enumerate(logs):
         redis.xadd(STREAM, entry(raw, kind, f"id-{number}"))
 
-    assert parser.step() == len(logs) == 32
+    assert parser.step() == len(logs) == 33
     assert parser.step() == 0
     assert redis.xlen(STREAM) == 0
 
     total, types, attackers = store.summary()
-    assert total == 32
+    assert total == 33
     assert types["login_failed"] == 13
     assert attackers == {"203.0.113.45": 13}
 
