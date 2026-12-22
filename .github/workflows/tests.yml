@@ -24,6 +24,7 @@ jobs:
         run: |
           echo "REDIS_PASSWORD=$(openssl rand -hex 16)" >> .env
           echo "OPENSEARCH_INITIAL_ADMIN_PASSWORD=Aa1-$(openssl rand -hex 16)" >> .env
+          echo "DASHBOARD_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> .env
 
       - name: Test the agent
         run: docker compose run --rm --build agent-tests
@@ -36,6 +37,9 @@ jobs:
 
       - name: Test the enricher
         run: docker compose run --rm --build enricher-tests
+
+      - name: Test the API
+        run: docker compose run --rm --build api-tests
 
       - name: Show service logs if something failed
         if: failure()

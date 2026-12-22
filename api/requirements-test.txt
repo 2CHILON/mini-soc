@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest==9.2.0
+httpx2==2.18.1
+# The real detector and enricher make the alerts for these tests
+maxminddb==3.3.0
+pySigma==2.5.0
+pySigma-backend-opensearch==2.2.0
+requests==2.34.2

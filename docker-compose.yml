@@ -185,6 +185,53 @@ services:
     depends_on: *enricher-needs
     mem_limit: 256m
 
+  # API: gives alerts and events to the dashboard, after a login.
+  api:
+    build:
+      context: ./api
+      target: api
+    environment:
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:?Set OPENSEARCH_INITIAL_ADMIN_PASSWORD in .env}
+      DASHBOARD_ADMIN_PASSWORD: ${DASHBOARD_ADMIN_PASSWORD:?Set DASHBOARD_ADMIN_PASSWORD in .env}
+      DASHBOARD_VIEWER_PASSWORD: ${DASHBOARD_VIEWER_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: &api-needs
+      opensearch:
+        condition: service_healthy
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      # Check often while starting, so "up --wait" finishes quickly.
+      start_interval: 2s
+
+  # Runs only when asked: docker compose run --rm --build api-tests
+  api-tests:
+    profiles: [test]
+    build:
+      context: ./api
+      target: test
+    # The tests use their own passwords and OpenSearch indexes.
+    environment:
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    volumes:
+      - ./samples:/samples:ro
+      # The real parser, detector and enricher make the alerts for these tests.
+      - ./parser:/parser:ro
+      - ./detector:/detector:ro
+      - ./enricher:/enricher:ro
+    depends_on: *api-needs
+    mem_limit: 256m
+
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
     image: opensearchproject/opensearch:3.10.1
