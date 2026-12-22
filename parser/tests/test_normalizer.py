@@ -27,7 +27,7 @@ def test_samples_get_the_right_types(raw_samples, entry):
     )
     assert types == {
         "login_failed": 13,
-        "login_success": 3,
+        "login_success": 4,
         "web_request": 10,
         "user_created": 2,
         "group_member_added": 2,
