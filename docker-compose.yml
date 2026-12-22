@@ -138,6 +138,53 @@ services:
     depends_on: *detector-needs
     mem_limit: 256m
 
+  # Enricher: adds locations and threat intelligence to alerts, and emails them.
+  # Every key is optional. Without one, that part is skipped.
+  enricher:
+    build:
+      context: ./enricher
+      target: enricher
+    environment:
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:?Set OPENSEARCH_INITIAL_ADMIN_PASSWORD in .env}
+      MAXMIND_ACCOUNT_ID: ${MAXMIND_ACCOUNT_ID:-}
+      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      ALERT_EMAIL_LEVEL: ${ALERT_EMAIL_LEVEL:-}
+    volumes:
+      - enricher-data:/data
+    depends_on: &enricher-needs
+      opensearch:
+        condition: service_healthy
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Runs only when asked: docker compose run --rm --build enricher-tests
+  enricher-tests:
+    profiles: [test]
+    build:
+      context: ./enricher
+      target: test
+    # No keys here: the tests use pretend services and their own OpenSearch indexes.
+    environment:
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    volumes:
+      - ./samples:/samples:ro
+      # The real parser and detector make the alerts for these tests.
+      - ./parser:/parser:ro
+      - ./detector:/detector:ro
+    depends_on: *enricher-needs
+    mem_limit: 256m
+
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
     image: opensearchproject/opensearch:3.10.1
@@ -174,3 +221,4 @@ services:
 volumes:
   redis-data:
   opensearch-data:
+  enricher-data:
