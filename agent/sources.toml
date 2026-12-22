@@ -1,0 +1,29 @@
+# Which log files the agent watches. Restart the agent after editing this file.
+#
+# type  tells the parser what kind of log it is: linux_auth, web_access or windows_event
+# host  the machine the log came from
+# path  where the file is inside the container. /logs is the logs folder of this project.
+#       Wildcards work, for example /logs/nginx/*.log
+#
+# .evtx and .json files are read as complete exports.
+# Every other file is followed line by line as it grows.
+
+[[source]]
+type = "linux_auth"
+host = "linux-01"
+path = "/logs/auth.log"
+
+[[source]]
+type = "web_access"
+host = "web-01"
+path = "/logs/access.log"
+
+[[source]]
+type = "windows_event"
+host = "win-01"
+path = "/logs/*.json"
+
+[[source]]
+type = "windows_event"
+host = "win-02"
+path = "/logs/*.evtx"
