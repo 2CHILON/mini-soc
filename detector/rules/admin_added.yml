@@ -1,0 +1,32 @@
+title: User Added to Admin Group
+id: f1a9d5c7-2e84-4b96-b3d8-4c7e0f8a6b79
+status: experimental
+taxonomy: minisoc
+description: An account was given administrator rights.
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1098.007
+logsource:
+  category: authentication
+detection:
+  added:
+    event_type: group_member_added
+  linux_group:
+    source_type: linux_auth
+    group:
+      - sudo
+      - wheel
+      - admin
+      - root
+  # Windows group names are translated, but these IDs are the same everywhere.
+  windows_group:
+    group_sid:
+      - 'S-1-5-32-544'  # Administrators
+      - 'S-1-5-21-*-512'  # Domain Admins
+      - 'S-1-5-21-*-518'  # Schema Admins
+      - 'S-1-5-21-*-519'  # Enterprise Admins
+  condition: added and (linux_group or windows_group)
+falsepositives:
+  - Normal work by administrators
+level: high
