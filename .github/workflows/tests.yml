@@ -1,0 +1,36 @@
+# Runs every test on each pull request, and again on main after a merge.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The tests only need to read the code.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Pinned to an exact version, so nobody can swap the code behind the tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create passwords that only exist for this run
+        run: |
+          echo "REDIS_PASSWORD=$(openssl rand -hex 16)" >> .env
+          echo "OPENSEARCH_INITIAL_ADMIN_PASSWORD=Aa1-$(openssl rand -hex 16)" >> .env
+
+      - name: Test the agent
+        run: docker compose run --rm --build agent-tests
+
+      - name: Test the parser
+        run: docker compose run --rm --build parser-tests
+
+      - name: Show service logs if something failed
+        if: failure()
+        run: docker compose logs --tail 100
