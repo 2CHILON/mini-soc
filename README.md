@@ -4,8 +4,8 @@
 
 A small security monitoring system (SIEM). It will collect logs, look for attacks and show alerts on a dashboard.
 
-**Status:** in development. Logs are collected, turned into one common format and checked for attacks. The API and dashboard are still to come.
 
+**Status:** in development, built in small steps that are each tested and reviewed in a pull request. Logs are collected, turned into one common format and checked for attacks. The API and dashboard are still to come.
 ## How it fits together
 
 ```text
