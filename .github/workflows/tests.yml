@@ -41,6 +41,13 @@ jobs:
       - name: Test the API
         run: docker compose run --rm --build api-tests
 
+      - name: Test the dashboard
+        run: docker compose run --rm --build dashboard-tests
+
+      # This passes only if the dashboard can reach the API.
+      - name: Start the dashboard
+        run: docker compose up -d --build --wait dashboard
+
       - name: Show service logs if something failed
         if: failure()
         run: docker compose logs --tail 100

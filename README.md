@@ -2,9 +2,9 @@
 
 [![Tests](https://github.com/2CHILON/mini-soc/actions/workflows/tests.yml/badge.svg)](https://github.com/2CHILON/mini-soc/actions/workflows/tests.yml)
 
-A small security monitoring system (SIEM). It collects logs, looks for attacks and sends alerts by email. A dashboard will follow.
+A small security monitoring system (SIEM). It collects logs, looks for attacks and sends alerts by email. A dashboard shows who is attacking, how and from where.
 
-**Status:** in development, built in small steps that are each tested and reviewed in a pull request. The dashboard is still to come.
+**Status:** in development, built in small steps that are each tested and reviewed in a pull request. An attack simulator is next.
 
 ## How it fits together
 
@@ -27,7 +27,7 @@ log files -> agent -> Redis -> parser -> OpenSearch -> API -> dashboard
 | Detector | Checks events with Sigma rules and saves alerts | Working |
 | Enricher | Adds locations and threat intelligence to alerts, and emails them | Working |
 | API | Gives alerts and events to the dashboard, after a login | Working |
-| Dashboard | Shows the alerts | Planned |
+| Dashboard | Shows the alerts in the browser, and passes requests on to the API | Working |
 
 ## Run it
 
@@ -39,7 +39,7 @@ You need Docker Desktop running, with about 4 GB of free memory.
 4. Start the services: `docker compose up -d --build --wait`
 5. See what was stored: `docker compose exec parser python main.py --summary`
 6. See the alerts, about 15 seconds later: `docker compose exec detector python main.py --alerts`
-7. Look at the API: open <http://localhost:8000/docs> and [log in](#using-the-api).
+7. Open the dashboard at <http://localhost:8080> and log in as `admin`, with `DASHBOARD_ADMIN_PASSWORD` from `.env`.
 8. Optional: add [keys](#adding-context-to-alerts) for real locations, threat intelligence and email.
 9. Stop them and free the memory: `docker compose down`
 
@@ -140,14 +140,37 @@ Locations are looked up on your computer. Only public addresses found in alerts 
 - Alerts that were handled before a key was added are not looked up again.
 - A location is an estimate, and can be far off for mobile networks and VPNs.
 
-## Using the API
+## Using the dashboard
 
-The dashboard will get everything from this API. You can also try it at <http://localhost:8000/docs>: open `POST /api/login`, choose **Try it out**, and enter a username and password. The browser then stays logged in for 12 hours.
+Open <http://localhost:8080>. The page loads new data every 30 seconds.
+
+| Part | Shows |
+|---|---|
+| Alert timeline | New alerts over time, by level |
+| Where alerts come from | A world map. Larger circles mean more alerts |
+| Top attacking IPs | The addresses with the most alerts. Choose one to filter the list |
+| MITRE ATT&CK techniques | The attack methods behind the alerts |
+| Alerts | Every alert, by level, status or address. Open one for its details and original logs |
+
+The buttons at the top choose the period. Times are in your own time zone.
+
+There are two accounts. A login lasts 12 hours.
 
 | Username | Can do | Password in `.env` |
 |---|---|---|
 | `admin` | See everything, change the status of alerts | `DASHBOARD_ADMIN_PASSWORD` |
 | `viewer` | See everything | `DASHBOARD_VIEWER_PASSWORD`, off while empty |
+
+After 10 wrong passwords, an address must wait up to 15 minutes. Sessions are kept in memory, so restarting the API logs everyone out.
+
+**Limits:**
+- An alert shows up to 10 of its logs.
+- A closed alert stays closed, even if the same attack continues.
+- In Docker Desktop all visitors have the same address, so they share the limit on wrong passwords.
+
+## Using the API
+
+The dashboard gets everything from this API, and your own scripts can too. Log in to the dashboard, then try it at <http://localhost:8080/docs>.
 
 | Request | Answer |
 |---|---|
@@ -157,12 +180,7 @@ The dashboard will get everything from this API. You can also try it at <http://
 | `PATCH /api/alerts/{id}` | Set the status to `open`, `investigating` or `closed` |
 | `GET /api/events` | Events, by type, host, user, address, period or words in the log |
 
-After 10 wrong passwords, an address must wait up to 15 minutes. Sessions are kept in memory, so restarting the API logs everyone out.
-
-**Limits:**
-- Lists go up to 10,000 results. Use the filters to reach older ones.
-- A closed alert stays closed, even if the same attack continues.
-- In Docker Desktop all visitors have the same address, so they share the limit on wrong passwords.
+Lists go up to 10,000 results. Use the filters to reach older ones.
 
 ## Tests
 
@@ -173,12 +191,15 @@ After 10 wrong passwords, an address must wait up to 15 minutes. Sessions are ke
 | `docker compose run --rm --build detector-tests` | The detector and every rule, with a real OpenSearch |
 | `docker compose run --rm --build enricher-tests` | The enricher, with a real OpenSearch and pretend outside services |
 | `docker compose run --rm --build api-tests` | The API and its logins, with alerts from the real parser, detector and enricher |
+| `docker compose run --rm --build dashboard-tests` | The dashboard, in a pretend browser with fixed answers |
 
-Tests use their own Redis databases and OpenSearch indexes, so your collected logs are safe. GitHub runs all five on every pull request.
+Tests use their own Redis databases and OpenSearch indexes, so your collected logs are safe. GitHub runs all six on every pull request, and checks that the dashboard starts and reaches the API.
 
 ## Security
 
-Redis, OpenSearch and the API need a password and accept connections only from your own computer. OpenSearch uses a self-signed demo certificate, which is for local use only.
+Redis, OpenSearch and the dashboard need a password and accept connections only from your own computer. The API can only be reached through the dashboard. OpenSearch uses a self-signed demo certificate, which is for local use only.
+
+The dashboard shows logs only as text, and the browser is told to run no scripts but its own. So an attacker cannot hide a script in a log.
 
 The agent runs without root rights and can only read the logs folder.
 
@@ -191,3 +212,5 @@ The text and JSON samples are invented and use IP addresses reserved for documen
 ## Credits
 
 This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com. The database is downloaded with your own key and is not part of this repository.
+
+The world map is from [Natural Earth](https://www.naturalearthdata.com), through [world-atlas](https://github.com/topojson/world-atlas).

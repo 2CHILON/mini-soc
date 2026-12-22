@@ -1,0 +1,527 @@
+/* Colors have one name each, so light and dark mode only differ here.
+   The four levels are steps of one hue that stay apart for color-blind readers. */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --card: #ffffff;
+  --text: #191919;
+  --quiet: #666666;
+  --border: rgb(11 11 11 / 10%);
+  --hover: rgb(11 11 11 / 5%);
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --land: #e1e1e1;
+  --accent: #2370cd;
+  --low: #f0a088;
+  --medium: #e0603f;
+  --high: #b5302c;
+  --critical: #6e1220;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --card: #191919;
+    --text: #efefef;
+    --quiet: #9c9c9c;
+    --border: rgb(255 255 255 / 10%);
+    --hover: rgb(255 255 255 / 7%);
+    --grid: #303030;
+    --axis: #474747;
+    --land: #383838;
+    --accent: #338ced;
+    --low: #87392d;
+    --medium: #bd4d3a;
+    --high: #ea7a5c;
+    --critical: #ffc2ad;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 20px;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+h3 {
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* Controls */
+
+button,
+select,
+input {
+  padding: 6px 12px;
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:disabled:not([aria-pressed="true"]) {
+  opacity: 0.5;
+}
+
+button:hover:enabled {
+  background: var(--hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.primary {
+  border-color: #2370cd;
+  background: #2370cd;
+  color: #ffffff;
+}
+
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+.choices {
+  display: flex;
+}
+
+.choices button {
+  border-radius: 0;
+}
+
+.choices button + button {
+  border-left: 0;
+}
+
+.choices button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.choices button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.choices [aria-pressed="true"] {
+  background: var(--text);
+  color: var(--card);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.filters label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Layout */
+
+header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+header .user {
+  margin-left: auto;
+  color: var(--quiet);
+}
+
+main {
+  display: grid;
+  gap: 16px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 24px 48px;
+}
+
+/* Lets wide tables scroll inside their card instead of widening the page. */
+main > *,
+.grid > * {
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+[aria-busy="true"] {
+  opacity: 0.7;
+  transition: opacity 0.2s 0.3s;
+}
+
+.card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.card > .filters {
+  margin: 12px 0;
+}
+
+.tiles {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.tiles dt {
+  color: var(--quiet);
+}
+
+.tiles dd {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.empty {
+  padding: 32px 0;
+  color: var(--quiet);
+  text-align: center;
+}
+
+[role="alert"] {
+  padding: 8px 12px;
+  border-left: 3px solid #dc3c3d;
+  background: var(--hover);
+}
+
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+.login form {
+  display: grid;
+  gap: 14px;
+  width: min(320px, 100%);
+}
+
+.login label {
+  display: grid;
+  gap: 4px;
+}
+
+/* Charts */
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+
+.swatch.low {
+  background: var(--low);
+}
+
+.swatch.medium {
+  background: var(--medium);
+}
+
+.swatch.high {
+  background: var(--high);
+}
+
+.swatch.critical {
+  background: var(--critical);
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0;
+  color: var(--quiet);
+  list-style: none;
+}
+
+.tooltip {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+}
+
+.map {
+  position: relative;
+  margin-top: 8px;
+}
+
+.map svg {
+  display: block;
+  width: 100%;
+}
+
+.map .tooltip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: 45%;
+  pointer-events: none;
+}
+
+.map .tooltip.right {
+  transform: translate(28px, -50%);
+}
+
+.map .tooltip.left {
+  transform: translate(calc(-100% - 28px), -50%);
+}
+
+.country {
+  fill: var(--land);
+  stroke: var(--card);
+  stroke-width: 0.5;
+}
+
+.place {
+  outline: none;
+}
+
+.place circle {
+  fill: var(--accent);
+  fill-opacity: 0.75;
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.place:hover circle,
+.place:focus circle {
+  fill-opacity: 1;
+}
+
+.place:focus-visible circle {
+  stroke: var(--text);
+}
+
+.place circle.target {
+  fill: transparent;
+  stroke: none;
+}
+
+.bars {
+  margin-top: 8px;
+  list-style: none;
+}
+
+.bars li > * {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(4ch, auto);
+  gap: 2px 12px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.bars [aria-pressed="true"] {
+  background: var(--hover);
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.bars .name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bars .name + .quiet {
+  grid-column: 2 / -1;
+  text-align: right;
+}
+
+.bars .bar {
+  grid-column: 1 / 3;
+  align-self: center;
+}
+
+.bars .bar i {
+  display: block;
+  min-width: 2px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.bars .count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables */
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 8px;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+th {
+  color: var(--quiet);
+  font-weight: 500;
+}
+
+.scroll td {
+  white-space: nowrap;
+}
+
+details {
+  margin-top: 8px;
+}
+
+summary {
+  color: var(--quiet);
+  cursor: pointer;
+}
+
+/* Alert details */
+
+dialog {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+dialog .close {
+  float: right;
+}
+
+dialog .filters {
+  margin: 14px 0;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+}
+
+.facts > div {
+  padding: 6px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.facts dd div {
+  display: block;
+}
+
+.facts dt {
+  color: var(--quiet);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--hover);
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  header,
+  main {
+    padding-inline: 12px;
+  }
+}
