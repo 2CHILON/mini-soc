@@ -1,0 +1,9 @@
+pytest==9.2.0
+# The real agent, parser, detector and enricher read the logs in these tests
+evtx==0.18.0
+maxminddb==3.3.0
+opensearch-py==3.2.0
+pySigma==2.5.0
+pySigma-backend-opensearch==2.2.0
+redis==8.2.1
+requests==2.34.2

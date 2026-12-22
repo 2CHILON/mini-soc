@@ -265,6 +265,45 @@ services:
       target: test
     mem_limit: 1g
 
+  # Simulator: writes the logs of a pretend break-in to the logs folder.
+  # Runs only when asked: docker compose run --rm --build simulator
+  simulator:
+    profiles: [demo]
+    build:
+      context: ./simulator
+      target: simulator
+    # No network at all, so it cannot attack anything, even by mistake.
+    network_mode: none
+    volumes:
+      - ./logs:/logs
+    mem_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    # On Linux, the logs folder belongs to your own user. This lets it write there.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+
+  # Runs only when asked: docker compose run --rm --build simulator-tests
+  simulator-tests:
+    profiles: [test]
+    build:
+      context: ./simulator
+      target: test
+    # The tests use their own OpenSearch indexes.
+    environment:
+      OPENSEARCH_URL: https://opensearch:9200
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    volumes:
+      # The real parts read the simulated logs in these tests.
+      - ./agent:/agent:ro
+      - ./parser:/parser:ro
+      - ./detector:/detector:ro
+      - ./enricher:/enricher:ro
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    mem_limit: 256m
+
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
     image: opensearchproject/opensearch:3.10.1
