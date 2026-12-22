@@ -1,0 +1,24 @@
+title: Path Traversal in URL
+id: 8e2b6f94-1c7d-4a35-9f60-5b3d8e7a2c46
+status: experimental
+taxonomy: minisoc
+description: A web address tries to leave the website's folder and read system files.
+tags:
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: webserver
+detection:
+  selection:
+    event_type: web_request
+    url_decoded|contains:
+      - '../'
+      - '..\'
+      - '/etc/passwd'
+      - '/etc/shadow'
+      - 'windows/win.ini'
+      - 'windows\win.ini'
+  condition: selection
+falsepositives:
+  - Badly written links that contain ../
+level: medium
