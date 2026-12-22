@@ -3,7 +3,8 @@
 export const LEVELS = ["low", "medium", "high", "critical"];
 export const STATUSES = ["open", "investigating", "closed"];
 
-const HOUR = 3600 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const number = new Intl.NumberFormat("en");
@@ -16,6 +17,11 @@ const dateTime = new Intl.DateTimeFormat("en-GB", {
   second: "2-digit",
 });
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const seconds = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
 export const formatNumber = (value) => number.format(value);
@@ -30,7 +36,7 @@ export function timeLabels(starts) {
   const total = times.length > 1 ? times.at(-1) - times[0] : 0;
   return times.map((at) => {
     if (step >= DAY) return day.format(at);
-    if (total && total < DAY) return time.format(at);
+    if (total && total < DAY) return (step < MINUTE ? seconds : time).format(at);
     return `${day.format(at)}, ${time.format(at)}`;
   });
 }
