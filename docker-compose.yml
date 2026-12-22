@@ -1,0 +1,69 @@
+name: minisoc
+
+services:
+  # Queue: the log agent will write raw logs here, and the parser will read them.
+  redis:
+    image: redis:8.12.2-alpine
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      # Save the queue to disk so waiting logs survive a restart.
+      - --appendonly
+      - "yes"
+      # When full, refuse new logs instead of silently deleting old ones.
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      # Lets redis-cli log in when run inside this container.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      # 127.0.0.1 means only this computer can connect.
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Storage and search: holds clean events and alerts for the API to query.
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      cluster.name: minisoc
+      discovery.type: single-node
+      OPENSEARCH_JAVA_OPTS: -Xms${OPENSEARCH_HEAP:-512m} -Xmx${OPENSEARCH_HEAP:-512m}
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:?Set OPENSEARCH_INITIAL_ADMIN_PASSWORD in .env}
+      # Turn off an extra monitoring process to save memory.
+      DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    mem_limit: 1280m
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      # -k accepts the self-signed demo certificate, for local use only.
+      # $$ passes a literal $ so the container reads its own variable.
+      test:
+        - CMD-SHELL
+        - >-
+          curl -sk -u "admin:$$OPENSEARCH_INITIAL_ADMIN_PASSWORD"
+          https://localhost:9200/_cluster/health
+          | grep -Eq '"status":"(green|yellow)"'
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+volumes:
+  redis-data:
+  opensearch-data:
