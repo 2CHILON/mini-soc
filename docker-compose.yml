@@ -1,7 +1,7 @@
 name: minisoc
 
 services:
-  # Queue: the log agent will write raw logs here, and the parser will read them.
+  # Queue: the log agent writes raw logs here, and the parser will read them.
   redis:
     image: redis:8.12.2-alpine
     command:
@@ -30,6 +30,43 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Log agent: sends new lines from the log files to Redis, unchanged.
+  agent:
+    build:
+      context: ./agent
+      target: agent
+    environment: &agent-environment
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    volumes:
+      # ro means read-only: the agent can never change the logs it watches.
+      - ./logs:/logs:ro
+      - ./agent/sources.toml:/app/sources.toml:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Runs only when asked: docker compose run --rm --build agent-tests
+  agent-tests:
+    profiles: [test]
+    build:
+      context: ./agent
+      target: test
+    environment:
+      <<: *agent-environment
+      # A separate Redis database, so tests never touch collected logs.
+      REDIS_DB: "15"
+    volumes:
+      - ./samples:/samples:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
 
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
