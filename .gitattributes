@@ -1,0 +1,7 @@
+# Store text files with Linux (LF) line endings, even when edited on Windows.
+# Scripts with Windows (CRLF) endings fail inside Linux containers.
+* text=auto eol=lf
+
+# These Windows scripts need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
