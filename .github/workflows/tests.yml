@@ -31,6 +31,9 @@ jobs:
       - name: Test the parser
         run: docker compose run --rm --build parser-tests
 
+      - name: Test the detector
+        run: docker compose run --rm --build detector-tests
+
       - name: Show service logs if something failed
         if: failure()
         run: docker compose logs --tail 100
