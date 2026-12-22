@@ -248,7 +248,8 @@ class Detector:
             index=self.alerts,
             id=alert_id,
             body={"doc": alert, "upsert": alert | {"created_at": now}},
-            params={"refresh": "true"},
+            # The enricher may be adding to the same alert.
+            params={"refresh": "true", "retry_on_conflict": 3},
         )
         if not existing:
             log.info("New %s alert: %s", rule.level, rule.title)
