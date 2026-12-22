@@ -195,8 +195,9 @@ services:
       OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:?Set OPENSEARCH_INITIAL_ADMIN_PASSWORD in .env}
       DASHBOARD_ADMIN_PASSWORD: ${DASHBOARD_ADMIN_PASSWORD:?Set DASHBOARD_ADMIN_PASSWORD in .env}
       DASHBOARD_VIEWER_PASSWORD: ${DASHBOARD_VIEWER_PASSWORD:-}
-    ports:
-      - "127.0.0.1:8000:8000"
+      # Take the visitor's address from the dashboard. This is safe only because
+      # the API has no port of its own, so nobody can get around the dashboard.
+      FORWARDED_ALLOW_IPS: "*"
     depends_on: &api-needs
       opensearch:
         condition: service_healthy
@@ -231,6 +232,38 @@ services:
       - ./enricher:/enricher:ro
     depends_on: *api-needs
     mem_limit: 256m
+
+  # Dashboard: the web page, and the only way in to the API.
+  dashboard:
+    build:
+      context: ./dashboard
+      target: dashboard
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 64m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # Goes through to the API, so it checks the connection between them too.
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  # Runs only when asked: docker compose run --rm --build dashboard-tests
+  dashboard-tests:
+    profiles: [test]
+    build:
+      context: ./dashboard
+      target: test
+    mem_limit: 1g
 
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
