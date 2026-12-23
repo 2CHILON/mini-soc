@@ -94,7 +94,7 @@ The stack can take 20 minutes. The server builds the containers in that time, an
 
 For more time, run `sudo shutdown -h +120` in the terminal. That turns it off 2 hours from now instead.
 
-Never choose **Terminate**. That deletes the server and its disk.
+Never choose **Terminate instance**. That deletes the server and its disk. The **Terminate** button in the terminal is different: it only closes the terminal.
 
 ## Change something
 
