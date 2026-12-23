@@ -1,0 +1,18 @@
+# Runs start.sh every time the AWS server starts.
+[Unit]
+Description=MiniSOC
+Wants=network-online.target
+After=network-online.target docker.service snapd.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The aws command is in /snap/bin, which systemd does not always search.
+Environment=HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+ExecStart=/bin/bash /opt/minisoc/aws/start.sh
+# The first start builds every container, which takes a while.
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

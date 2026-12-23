@@ -48,9 +48,20 @@ jobs:
       - name: Test the simulator
         run: docker compose run --rm --build simulator-tests
 
+      - name: Test the AWS files
+        run: docker compose run --rm --build aws-tests
+
       # This passes only if the dashboard can reach the API.
       - name: Start the dashboard
         run: docker compose up -d --build --wait dashboard
+
+      # On AWS the login cookie may travel only over HTTPS, so it must be marked Secure.
+      - name: Start the dashboard with the AWS settings
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --wait dashboard
+          password=$(grep DASHBOARD_ADMIN_PASSWORD .env | cut -d= -f2)
+          curl -fsS -o /dev/null -D - http://localhost:8080/api/login \
+            --json "{\"username\": \"admin\", \"password\": \"$password\"}" | grep -i "set-cookie.*secure"
 
       - name: Show service logs if something failed
         if: failure()
