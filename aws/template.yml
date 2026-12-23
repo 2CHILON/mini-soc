@@ -1,0 +1,285 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: MiniSOC on one server that is started for a demo and turns itself off again.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: AWS emails this address when spending gets close to the limit.
+    AllowedPattern: "[^@ ]+@[^@ ]+[.][^@ ]+"
+    ConstraintDescription: Enter one email address.
+  MonthlyLimit:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    Description: Monthly spending in US dollars to warn about. It warns, but does not stop anything.
+  Branch:
+    Type: String
+    Default: main
+    AllowedPattern: "[A-Za-z0-9._/-]+"
+    Description: The GitHub branch to run. Used only when the server is first built.
+  UbuntuImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/noble/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Description: Leave this as it is. It finds the newest Ubuntu 24.04.
+
+Mappings:
+  # Only this region is filled in, so the stack cannot be made in another by mistake.
+  Regions:
+    us-east-1:
+      # AWS's own list of CloudFront's addresses.
+      CloudFrontAddresses: pl-3b927c52
+      # CloudFront cannot reach a private server in use1-az3, so one zone is fixed.
+      Zone: use1-az1
+
+Resources:
+  # ---- Spending ----
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AWS::StackName}-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyLimit
+          Unit: USD
+        CostTypes:
+          # Credits pay the bill, so counting them would always give $0 and never warn.
+          IncludeCredit: false
+          IncludeRefund: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+  # ---- Network ----
+
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: !Ref AWS::StackName}]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref InternetGateway
+
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.20.0.0/26
+      AvailabilityZoneId: !FindInMap [Regions, !Ref AWS::Region, Zone]
+      # The server needs an address to download updates and send email.
+      # The firewall below still keeps visitors out.
+      MapPublicIpOnLaunch: true
+
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+
+  RouteToInternet:
+    Type: AWS::EC2::Route
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref Routes
+
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lets in CloudFront only. There is no SSH.
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - Description: Dashboard, from CloudFront
+          IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourcePrefixListId: !FindInMap [Regions, !Ref AWS::Region, CloudFrontAddresses]
+      SecurityGroupEgress:
+        - Description: HTTPS for code, images, AWS and threat lookups
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - Description: HTTP for Ubuntu updates
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - Description: Alert emails
+          IpProtocol: tcp
+          FromPort: 587
+          ToPort: 587
+          CidrIp: 0.0.0.0/0
+
+  # ---- Server ----
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: What the MiniSOC server may do in this AWS account
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: minisoc-server
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # AWS's ready-made policy for this can read every secret in the
+              # account, including those of other projects. This one cannot.
+              - Sid: SessionManager
+                Effect: Allow
+                Action:
+                  - ssm:UpdateInstanceInformation
+                  - ssmmessages:CreateControlChannel
+                  - ssmmessages:CreateDataChannel
+                  - ssmmessages:OpenControlChannel
+                  - ssmmessages:OpenDataChannel
+                Resource: "*"
+              - Sid: OwnSettings
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/minisoc/env
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [RouteToInternet, SubnetRoutes]
+    Properties:
+      InstanceType: m7i-flex.large
+      ImageId: !Ref UbuntuImage
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref Firewall]
+      IamInstanceProfile: !Ref ServerProfile
+      # When the server turns itself off, keep it and its disk for next time.
+      InstanceInitiatedShutdownBehavior: stop
+      MetadataOptions:
+        # Stops a hacked container from borrowing the server's role.
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 30
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags: [{Key: Name, Value: !Ref AWS::StackName}]
+      # Runs once, when the server is first built.
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # First of all: turn off in 3 hours, even if something below fails.
+          shutdown -h +180
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o DPkg::Lock::Timeout=300 update
+          apt-get -o DPkg::Lock::Timeout=300 install -y docker.io docker-buildx docker-compose-v2 git
+          snap install aws-cli --classic
+          git clone --branch '${Branch}' https://github.com/2CHILON/mini-soc.git /opt/minisoc
+          # Starts MiniSOC now, and at every later start of the server.
+          systemctl enable --now --no-block /opt/minisoc/aws/minisoc.service
+
+  # ---- Web address ----
+
+  # Lets CloudFront reach the server over AWS's private network.
+  PrivateLink:
+    Type: AWS::CloudFront::VpcOrigin
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      VpcOriginEndpointConfig:
+        Name: !Ref AWS::StackName
+        Arn: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}
+        OriginProtocolPolicy: http-only
+        HTTPPort: 8080
+
+  Website:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: MiniSOC dashboard
+        HttpVersion: http2and3
+        # Off, because one IPv6 visitor has countless addresses and could get
+        # around the limit on wrong passwords.
+        IPV6Enabled: false
+        Origins:
+          - Id: server
+            DomainName: !GetAtt Server.PrivateDnsName
+            VpcOriginConfig:
+              VpcOriginId: !GetAtt PrivateLink.Id
+            # Fail quickly while the server is off.
+            ConnectionAttempts: 1
+            ConnectionTimeout: 5
+        DefaultCacheBehavior:
+          TargetOriginId: server
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          # CachingDisabled: alerts are private and must be fresh.
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          # AllViewer: passes on the login cookie and the filters.
+          OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+        CacheBehaviors:
+          - PathPattern: /assets/*
+            TargetOriginId: server
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            # CachingOptimized: scripts and styles hold no data and can be kept.
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+
+Outputs:
+  Dashboard:
+    Description: The link to share. It works only while the server is on.
+    Value: !Sub https://${Website.DomainName}
+  Server:
+    Description: Start this server before a demo.
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/ec2/home?region=${AWS::Region}#InstanceDetails:instanceId=${Server}
+  Terminal:
+    Description: Opens a terminal on the server.
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/systems-manager/session-manager/${Server}?region=${AWS::Region}
