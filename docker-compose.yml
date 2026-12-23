@@ -304,6 +304,15 @@ services:
         condition: service_healthy
     mem_limit: 256m
 
+  # Checks the AWS files without an AWS account.
+  # Runs only when asked: docker compose run --rm --build aws-tests
+  aws-tests:
+    profiles: [test]
+    build: ./aws
+    # The checks need no network.
+    network_mode: none
+    mem_limit: 512m
+
   # Storage and search: holds clean events and alerts for the API to query.
   opensearch:
     image: opensearchproject/opensearch:3.10.1
