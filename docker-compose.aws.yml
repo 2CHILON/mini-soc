@@ -1,0 +1,9 @@
+# Changes for the AWS server. aws/start.sh adds this file to docker-compose.yml.
+services:
+  dashboard:
+    # Open to the network, so CloudFront can reach it. The AWS firewall
+    # (Firewall in aws/template.yml) keeps everyone else out.
+    ports: !override
+      - "8080:8080"
+    volumes:
+      - ./aws/cloudfront.conf:/etc/nginx/extra/cloudfront.conf:ro
